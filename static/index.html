@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Encuentra clientes potenciales y descubre quiénes tienen mayor probabilidad de comprar.">
+  <title>Encuentra clientes</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141413'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=20261222-required">
+</head>
+<body>
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>Encuentra nuevos clientes</h1>
+        <p>Elige cómo debe ser tu cliente ideal. Buscamos los perfiles y te mostramos primero a quienes tienen mayor probabilidad de comprar.</p>
+      </div>
+      <button type="button" class="text-btn" id="promptBtn">Editar criterios de IA</button>
+    </div>
+
+    <section class="search-panel" id="searchForm">
+      <div class="filters-grid">
+        <div class="field span-2">
+          <label>Cargo o profesión <span class="req" aria-hidden="true">*</span></label>
+          <div class="chip-field" data-field="title_keywords" data-max="10" data-placeholder="Ej.: Gerente, Contador, Dueño de empresa, Ingeniero de sistemas"></div>
+        </div>
+        <div class="field">
+          <label>Ciudad o región <span class="req" aria-hidden="true">*</span></label>
+          <div class="chip-field" data-field="locality_keywords" data-max="10" data-placeholder="Ej.: Medellín, Bogotá, Cali"></div>
+        </div>
+        <div class="field">
+          <label>Nivel del cargo <span class="label-note">opcional</span></label>
+          <div class="multi" data-multiselect="seniority"></div>
+        </div>
+        <div class="field">
+          <label>Sector de la empresa <span class="req" aria-hidden="true">*</span></label>
+          <div class="chip-field" data-field="employer_industries" data-max="20" data-placeholder="Ej.: Software, Salud, Construcción"></div>
+        </div>
+        <div class="field">
+          <label>Empresa donde trabaja <span class="req" aria-hidden="true">*</span></label>
+          <div class="chip-field" data-field="company_domains" data-max="1000" data-placeholder="Ej.: bancolombia.com, ecopetrol.com.co"></div>
+        </div>
+      </div>
+
+      <p class="required-note"><span class="req" aria-hidden="true">*</span> Completa al menos uno de los campos marcados con asterisco para iniciar la búsqueda. Los demás son opcionales.</p>
+
+      <div class="search-actions">
+        <div class="qty-line">
+          <label for="requestedCount">¿Cuántos clientes quieres encontrar?</label>
+          <input id="requestedCount" type="number" min="1" max="10000" value="30" inputmode="numeric">
+        </div>
+        <button type="button" id="searchBtn" class="btn primary" disabled>Buscar clientes</button>
+      </div>
+
+      <div id="estimateIssues" class="issue-list is-hint" hidden></div>
+      <ul id="estimateWarnings" class="note-list" hidden></ul>
+
+      <details class="more-filters" id="moreFilters">
+        <summary>Más opciones de búsqueda <span class="more-count" id="advancedCount"></span></summary>
+        <div class="advanced-inner">
+          <div class="row-2">
+            <div class="field">
+              <label>Palabras que debe tener su cargo o descripción</label>
+              <div class="chip-field" data-field="headline_keywords" data-max="10" data-placeholder="Ej.: ventas, finanzas, tecnología"></div>
+            </div>
+            <div class="field">
+              <label>Debe incluir también</label>
+              <div class="chip-field" data-field="headline_also_keywords" data-max="10" data-placeholder="Ej.: liderazgo, proyectos"></div>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Palabras que NO debe tener</label>
+              <div class="chip-field" data-field="exclude_headline_keywords" data-max="10" data-placeholder="Ej.: estudiante, practicante"></div>
+            </div>
+            <div class="field">
+              <label>Área de trabajo</label>
+              <div class="chip-field" data-field="departments" data-max="15" data-placeholder="Ej.: ventas, tecnología, finanzas"></div>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Empresas que NO quieres ver</label>
+              <div class="chip-field" data-field="exclude_company_domains" data-max="1000" data-placeholder="Ej.: tuempresa.com, competidor.com"></div>
+            </div>
+            <div class="field">
+              <label>Cargos que NO quieres ver</label>
+              <div class="chip-field" data-field="exclude_title_keywords" data-max="10" data-placeholder="Ej.: practicante, asistente"></div>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Tamaño mínimo de la empresa (empleados)</label>
+              <input type="number" min="0" placeholder="Ej.: 20" data-filter="employee_count_min">
+            </div>
+            <div class="field">
+              <label>Tamaño máximo de la empresa (empleados)</label>
+              <input type="number" min="0" placeholder="Ej.: 500" data-filter="employee_count_max">
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Empezó a trabajar después de (año)</label>
+              <input type="number" min="1900" max="2100" placeholder="Ej.: 2010" data-filter="career_start_year_min">
+            </div>
+            <div class="field">
+              <label>Empezó a trabajar antes de (año)</label>
+              <input type="number" min="1900" max="2100" placeholder="Ej.: 2018" data-filter="career_start_year_max">
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Está en su cargo actual desde (año)</label>
+              <input type="number" min="1900" max="2100" placeholder="Ej.: 2020" data-filter="current_role_started_after_year">
+            </div>
+            <div class="field">
+              <label>Está en su cargo actual hasta (año)</label>
+              <input type="number" min="1900" max="2100" placeholder="Ej.: 2024" data-filter="current_role_started_before_year">
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Cambió de cargo después de (año-mes)</label>
+              <input type="text" placeholder="Ej.: 2024-05" maxlength="7" data-filter="current_role_started_after_date">
+            </div>
+            <div class="field">
+              <label>Perfil activo desde (año-mes)</label>
+              <input type="text" placeholder="Ej.: 2024-01" maxlength="7" data-filter="active_after">
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Perfil actualizado desde (año-mes)</label>
+              <input type="text" placeholder="Ej.: 2025-01" maxlength="7" data-filter="updated_after">
+            </div>
+            <div class="field">
+              <label>Máximo de personas por empresa</label>
+              <input type="number" min="1" placeholder="Sin límite" data-filter="max_per_company">
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Estudió en</label>
+              <div class="chip-field" data-field="schools" data-max="10" data-placeholder="Ej.: Universidad de Antioquia"></div>
+            </div>
+            <div class="field">
+              <label>Trabajó antes en</label>
+              <div class="chip-field" data-field="past_employer_domains" data-max="100" data-placeholder="Ej.: google.com, bancolombia.com"></div>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Cargos anteriores</label>
+              <div class="chip-field" data-field="past_title_keywords" data-max="10" data-placeholder="Ej.: gerente de ventas"></div>
+            </div>
+            <div class="field">
+              <label>Debe tener</label>
+              <div class="multi" data-multiselect="must_have"></div>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Salió de la empresa anterior después de (año)</label>
+              <input type="number" min="1900" max="2100" placeholder="Ej.: 2020" data-filter="left_past_employer_after_year">
+            </div>
+            <div class="field">
+              <label>Salió de la empresa anterior antes de (año)</label>
+              <input type="number" min="1900" max="2100" placeholder="Ej.: 2024" data-filter="left_past_employer_before_year">
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Mínimo de contactos</label>
+              <input type="number" min="0" placeholder="Ej.: 100" data-filter="connections_min">
+            </div>
+            <div class="field">
+              <label>Máximo de contactos</label>
+              <input type="number" min="0" placeholder="Ej.: 5000" data-filter="connections_max">
+            </div>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" data-filter="include_unknown_employer_size"> Incluir empresas de tamaño desconocido</label>
+            <label class="check"><input type="checkbox" data-filter="still_there_counts"> Incluir personas que siguen en la empresa anterior</label>
+            <label class="check"><input type="checkbox" data-filter="exclude_low_signal"> Excluir perfiles con muy poca información</label>
+            <label class="check"><input type="checkbox" data-filter="require_current_position"> Mostrar solo personas con empleo actual</label>
+            <label class="check"><input type="checkbox" data-filter="only_between_jobs"> Buscar solo personas que no tienen empleo actual</label>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="pipeline" id="jobCard" hidden>
+      <div class="pipeline-head">
+        <span class="spinner" id="jobSpinner"></span>
+        <div>
+          <strong id="jobTitle">Buscando clientes…</strong>
+          <small id="jobSub"></small>
+        </div>
+      </div>
+      <div class="pipeline-progress"><div id="jobProgressFill"></div></div>
+      <div id="jobNotes" class="note-list"></div>
+    </section>
+
+    <section class="results-section">
+      <div class="results-head">
+        <div class="results-title">
+          <h2>Clientes encontrados</h2>
+          <span class="results-summary" id="resultsSummary">—</span>
+        </div>
+        <div class="results-actions">
+          <button type="button" class="text-btn" id="clearResultsBtn" hidden>Limpiar lista</button>
+          <button type="button" class="text-btn" id="pendingAiBtn" hidden>Analizar con IA</button>
+          <a class="text-link" id="exportCsvBtn" href="/api/export?format=csv" hidden>Descargar CSV</a>
+          <a class="text-link" id="exportXlsxBtn" href="/api/export?format=xlsx" hidden>Descargar Excel</a>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-toolbar">
+          <input id="resultSearchName" class="grow" type="search" placeholder="Buscar un cliente por nombre…" autocomplete="off" aria-label="Buscar por nombre">
+          <select id="resultSort" aria-label="Ordenar resultados">
+            <option value="probability">Primero los más probables</option>
+            <option value="created_at">Primero los más recientes</option>
+            <option value="name">Ordenar por nombre</option>
+          </select>
+          <select id="resultPageSize" aria-label="Cantidad por página">
+            <option value="10">Ver 10</option>
+            <option value="25" selected>Ver 25</option>
+            <option value="50">Ver 50</option>
+            <option value="100">Ver 100</option>
+          </select>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table results-table">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Cargo</th>
+                <th class="num">Probabilidad</th>
+                <th>Por qué recomendamos a este cliente</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody">
+              <tr><td colspan="4" class="table-empty">Cargando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <footer class="table-footer">
+          <span id="resultsCount">—</span>
+          <div class="pager">
+            <button class="text-btn" id="resultsPrevPage" type="button" disabled>Anterior</button>
+            <span id="resultsPageInfo">—</span>
+            <button class="text-btn" id="resultsNextPage" type="button" disabled>Siguiente</button>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" hidden>
+    <header class="drawer-head">
+      <div class="drawer-head-title">
+        <h2 id="drawerName">—</h2>
+        <p id="drawerHeadline"></p>
+      </div>
+      <div class="drawer-head-actions">
+        <a class="btn small accent" id="drawerViewProfile" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver perfil ↗</a>
+        <button class="text-btn" id="drawerClose" type="button">Cerrar</button>
+      </div>
+    </header>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/app.js?v=20261222-required" defer></script>
+</body>
+</html>

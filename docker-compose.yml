@@ -1,0 +1,87 @@
+name: prospecta
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-prospecta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env.docker}
+      POSTGRES_DB: ${POSTGRES_DB:-prospecta}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prospecta} -d ${POSTGRES_DB:-prospecta}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-prospecta}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-prospecta}
+      HOST: 0.0.0.0
+      PORT: 8000
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      APIFY_API_TOKEN: ${APIFY_API_TOKEN:-}
+      APIFY_ACTOR_ID: ${APIFY_ACTOR_ID:-b2bsearch/people-database-search}
+      APIFY_API_BASE: ${APIFY_API_BASE:-https://api.apify.com}
+      APIFY_INSTANT_URL: ${APIFY_INSTANT_URL:-https://b2bsearch--people-database-search.apify.actor/}
+      APIFY_PROFILE_PRICE_PER_1000: ${APIFY_PROFILE_PRICE_PER_1000:-6.0}
+      DEFAULT_EXECUTION_MODE: ${DEFAULT_EXECUTION_MODE:-run}
+      DEFAULT_REQUESTED_COUNT: ${DEFAULT_REQUESTED_COUNT:-30}
+      INSTANT_API_MAX_RESULTS: ${INSTANT_API_MAX_RESULTS:-25}
+      PROFILE_TIER_MAX_RESULTS: ${PROFILE_TIER_MAX_RESULTS:-10000}
+      MAX_EXCLUDE_PERSON_IDS: ${MAX_EXCLUDE_PERSON_IDS:-10000}
+      APIFY_RUN_TIMEOUT_SECONDS: ${APIFY_RUN_TIMEOUT_SECONDS:-900}
+      APIFY_POLL_INTERVAL_SECONDS: ${APIFY_POLL_INTERVAL_SECONDS:-3}
+      APIFY_COST_SETTLE_ATTEMPTS: ${APIFY_COST_SETTLE_ATTEMPTS:-8}
+      APIFY_COST_SETTLE_SECONDS: ${APIFY_COST_SETTLE_SECONDS:-2}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-deepseek/deepseek-v4.1-flash}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_INPUT_PRICE_PER_1M: ${OPENROUTER_INPUT_PRICE_PER_1M:-0.13}
+      OPENROUTER_OUTPUT_PRICE_PER_1M: ${OPENROUTER_OUTPUT_PRICE_PER_1M:-0.59}
+      AI_PROMPT_PATH: ${AI_PROMPT_PATH:-prompts/evaluation_criteria.md}
+      AI_BATCH_SIZE: ${AI_BATCH_SIZE:-5}
+      AI_MAX_PROFILES_PER_RUN: ${AI_MAX_PROFILES_PER_RUN:-100}
+      AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-6000}
+      AI_TEMPERATURE: ${AI_TEMPERATURE:-0.1}
+      AI_MAX_PROFILE_CHARS: ${AI_MAX_PROFILE_CHARS:-12000}
+      AI_REASONING_ENABLED: ${AI_REASONING_ENABLED:-false}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-120}
+    volumes:
+      - prompts:/app/prompts
+      - logs:/app/logs
+    ports:
+      - "${APP_PORT:-80}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5).getcode() == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pgdata:
+  prompts:
+  logs:
