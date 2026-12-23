@@ -185,6 +185,7 @@
     pricePerProfile: 0.006,
     instantCap: 25,
     tierCap: 10000,
+    maxRequestedCount: 25,
     estimate: null,
     estimateDirty: true,
     estimateError: null,
@@ -198,7 +199,7 @@
     jobRunning: false,
     startingSearch: false,
     lastSearch: null,
-    results: { q: "", sort: "probability", page: 1, pageSize: 25, total: 0, pages: 1, items: [], searchId: null, summary: null, cleared: false },
+    results: { q: "", sort: "probability", page: 1, pageSize: 25, total: 0, pages: 1, items: [], searchId: null, summary: null, cleared: false, noNew: false },
     resultsSeq: 0,
     resultsDebounce: null,
     ai: { status: null, statusSeq: 0, job: null, pollTimer: null },
@@ -512,15 +513,16 @@
 
   function clientIssues(filters, qty, mode) {
     const issues = [];
-    if (!Number.isFinite(qty) || qty < 1 || qty > state.tierCap) {
-      issues.push(`La cantidad de perfiles debe estar entre 1 y ${fmtNum(state.tierCap)}.`);
+    const maxQty = state.maxRequestedCount || 25;
+    if (!Number.isFinite(qty) || qty < 1 || qty > maxQty) {
+      issues.push(`Puedes buscar como máximo ${fmtNum(maxQty)} clientes por búsqueda.`);
     }
     if (mode === "instant" && Number.isFinite(qty) && qty > state.instantCap) {
       issues.push(`Instant API admite máximo ${state.instantCap} perfiles por solicitud. Usa ejecución estándar o reduce la cantidad.`);
     }
     const whoKeys = ["title_keywords", "headline_keywords", "company_domains", "past_employer_domains", "employer_industries", "locality_keywords", "past_employer_countries"];
     if (!whoKeys.some((key) => Array.isArray(filters[key]) && filters[key].length)) {
-      issues.push("Escribe un cargo, ciudad, empresa o sector para buscar.");
+      issues.push("Escribe un cargo o una ciudad para buscar.");
     }
     if (Array.isArray(filters.seniority) && filters.seniority.includes("other")) {
       const conflict = filters.seniority.filter((v) => ["owner", "head", "partner", "senior", "entry", "intern"].includes(v));
@@ -701,9 +703,15 @@
       state.pricePerProfile = Number(data.config.price_per_profile_usd) || state.pricePer1000 / 1000;
       state.instantCap = Number(data.config.instant_cap) || 25;
       state.tierCap = Number(data.config.profile_tier_cap) || 10000;
+      state.maxRequestedCount = Number(data.config.max_requested_count) || 25;
       if (initial) {
         const qtyInput = $("#requestedCount");
-        if (qtyInput && !qtyInput.dataset.touched) qtyInput.value = data.config.default_requested_count || 30;
+        if (qtyInput) {
+          qtyInput.max = String(state.maxRequestedCount);
+          if (!qtyInput.dataset.touched) {
+            qtyInput.value = String(Math.min(Number(data.config.default_requested_count) || 25, state.maxRequestedCount));
+          }
+        }
         const mode = data.config.default_execution_mode || "run";
         const radio = $(`input[name="executionMode"][value="${mode}"]`);
         if (radio) radio.checked = true;
@@ -921,6 +929,7 @@
       state.results.searchId = search.id;
       state.results.page = 1;
       state.results.cleared = false;
+      state.results.noNew = Number(search.delivered_count || 0) === 0;
     }
     finishPipeline(search, aiJob);
     updateSearchButton();
@@ -1018,6 +1027,7 @@
       state.lastSearch = row;
       state.jobRunning = true;
       state.results.cleared = false;
+      state.results.noNew = false;
       renderPipelineSearch(row);
       startSearchPolling(row.id);
     } catch (err) {
@@ -1200,6 +1210,7 @@
       state.results.q = "";
       state.results.summary = { total: 0, with_ai: 0, failed: 0, pending: 0 };
       state.results.cleared = true;
+      state.results.noNew = false;
       const input = $("#resultSearchName");
       if (input) input.value = "";
       renderResults();
@@ -1235,6 +1246,7 @@
       state.results.searchId = data.search_id || null;
       state.results.summary = data.summary || null;
       if (data.search_id) state.results.cleared = false;
+      if (data.search_id && data.total > 0) state.results.noNew = false;
       renderResults();
       updateResultsHeader();
     } catch (err) {
@@ -1260,7 +1272,9 @@
         ? "No encontramos clientes con ese nombre."
         : state.results.cleared
           ? "Lista limpia. Los clientes siguen guardados para no repetirlos. Haz una nueva búsqueda para ver clientes nuevos."
-          : "Aquí verás los clientes que encuentres. Escribe un cargo, ciudad, empresa o sector arriba y pulsa Buscar clientes.";
+          : state.results.noNew
+            ? "No se encontraron clientes nuevos con estos filtros. Los clientes repetidos no se guardan ni se vuelven a analizar."
+            : "Aquí verás los clientes que encuentres. Escribe un cargo o una ciudad arriba y pulsa Buscar clientes.";
       body.innerHTML = `<tr><td colspan="4" class="table-empty">${message}</td></tr>`;
       return;
     }
@@ -1581,51 +1595,107 @@
   async function openPromptEditor() {
     const drawer = $("#drawer");
     const backdrop = $("#drawerBackdrop");
-    state.drawerMode = "prompt";
+    state.drawerMode = "criteria";
     state.drawerProfileId = null;
     backdrop.hidden = false;
     drawer.hidden = false;
     drawer.setAttribute("aria-hidden", "false");
     $("#drawerName").textContent = "Criterios de IA";
-    $("#drawerHeadline").textContent = "Define cómo la IA evalúa los perfiles y calcula la probabilidad de compra";
-    const topLinkPrompt = $("#drawerViewProfile");
-    if (topLinkPrompt) topLinkPrompt.hidden = true;
-    $("#drawerBody").innerHTML = `<p class="fine">Cargando criterios…</p>`;
+    $("#drawerHeadline").textContent = "Responde estas preguntas para enseñarle a la IA qué clientes te interesan";
+    const topLink = $("#drawerViewProfile");
+    if (topLink) topLink.hidden = true;
+    $("#drawerBody").innerHTML = `<p class="fine">Cargando preguntas…</p>`;
     const seq = ++state.drawerSeq;
     try {
-      const data = await api("/api/ai/prompt");
-      if (seq !== state.drawerSeq || state.drawerMode !== "prompt") return;
-      $("#drawerBody").innerHTML = `
-        <p class="fine prompt-help">Escribe con tus palabras cómo quieres que la IA califique a los clientes: qué debe valorar más, qué debe restar y cómo explicar el porcentaje. Al guardar, los clientes actuales quedarán pendientes para analizarlos de nuevo con los nuevos criterios.</p>
-        <textarea id="promptEditor" class="prompt-editor" spellcheck="false" aria-label="Criterios de IA"></textarea>
-        <div class="prompt-actions">
-          <button type="button" class="btn small accent" id="savePromptBtn">Guardar cambios</button>
-          <span class="fine" id="promptSaveStatus">Archivo: ${esc(data.path || "prompts/evaluation_criteria.md")}</span>
-        </div>`;
-      const editor = $("#promptEditor");
-      editor.value = data.content || "";
-      $("#savePromptBtn").addEventListener("click", async () => {
-        const btn = $("#savePromptBtn");
-        const status = $("#promptSaveStatus");
-        btn.disabled = true;
-        status.textContent = "Guardando…";
-        try {
-          await api("/api/ai/prompt", { method: "PUT", body: { content: editor.value } });
-          status.textContent = "Cambios guardados";
-          toast("Criterios guardados. Los clientes actuales quedaron pendientes de reanalizar.");
-          await loadAiStatus();
-          await loadResults();
-        } catch (err) {
-          status.textContent = "";
-          toast(err.message || "No se pudieron guardar los criterios.", true);
-        } finally {
-          btn.disabled = false;
-        }
-      });
+      const data = await api("/api/ai/criteria");
+      if (seq !== state.drawerSeq || state.drawerMode !== "criteria") return;
+      renderCriteriaForm(data);
     } catch (err) {
       if (seq !== state.drawerSeq) return;
       $("#drawerBody").innerHTML = `<div class="issue-list">No se pudieron cargar los criterios. ${esc(err.message || "")}</div>`;
     }
+  }
+
+  function renderCriteriaForm(data) {
+    const answers = data.answers || {};
+    const questions = data.questions || [];
+    const html = questions.map((q) => {
+      if (q.type === "textarea") {
+        const value = answers[q.id] || "";
+        return `<div class="criteria-question">
+          <label for="crit_${esc(q.id)}">${esc(q.label)}</label>
+          ${q.help ? `<p class="criteria-help">${esc(q.help)}</p>` : ""}
+          <textarea id="crit_${esc(q.id)}" class="criteria-input" data-qid="${esc(q.id)}" rows="3" placeholder="${esc(q.placeholder || "")}">${esc(value)}</textarea>
+        </div>`;
+      }
+      if (q.type === "checkboxes") {
+        const selected = new Set(Array.isArray(answers[q.id]) ? answers[q.id] : []);
+        return `<div class="criteria-question">
+          <label>${esc(q.label)}</label>
+          ${q.help ? `<p class="criteria-help">${esc(q.help)}</p>` : ""}
+          <div class="criteria-options">
+            ${(q.options || []).map((opt) => `<label class="criteria-option">
+              <input type="checkbox" data-qid="${esc(q.id)}" value="${esc(opt.value)}" ${selected.has(opt.value) ? "checked" : ""}>
+              <span>${esc(opt.label)}</span>
+            </label>`).join("")}
+          </div>
+        </div>`;
+      }
+      if (q.type === "radio") {
+        const current = answers[q.id] || "";
+        return `<div class="criteria-question">
+          <label>${esc(q.label)}</label>
+          ${q.help ? `<p class="criteria-help">${esc(q.help)}</p>` : ""}
+          <div class="criteria-options">
+            ${(q.options || []).map((opt) => `<label class="criteria-option criteria-radio">
+              <input type="radio" name="crit_${esc(q.id)}" data-qid="${esc(q.id)}" value="${esc(opt.value)}" ${current === opt.value ? "checked" : ""}>
+              <span><strong>${esc(opt.label)}</strong>${opt.description ? `<small>${esc(opt.description)}</small>` : ""}</span>
+            </label>`).join("")}
+          </div>
+        </div>`;
+      }
+      return "";
+    }).join("");
+    const updated = data.updated_at ? `Última actualización: ${esc(fmtDateTime(data.updated_at))}. ` : "";
+    $("#drawerBody").innerHTML = `
+      <p class="criteria-intro">${updated}Estas son tus respuestas guardadas: puedes cambiarlas cuando quieras. Al guardar, la IA usará los nuevos criterios para calcular el porcentaje de cada cliente.</p>
+      <form id="criteriaForm" class="criteria-form" novalidate>${html}
+        <div class="prompt-actions">
+          <button type="button" class="btn small accent" id="savePromptBtn">Guardar cambios</button>
+          <span class="fine" id="promptSaveStatus"></span>
+        </div>
+      </form>`;
+    $("#savePromptBtn").addEventListener("click", async () => {
+      const out = {};
+      $$(".criteria-input", $("#drawerBody")).forEach((el) => { out[el.dataset.qid] = el.value.trim(); });
+      const checkboxGroups = {};
+      $$('input[type="checkbox"][data-qid]', $("#drawerBody")).forEach((el) => {
+        const id = el.dataset.qid;
+        if (!checkboxGroups[id]) checkboxGroups[id] = [];
+        if (el.checked) checkboxGroups[id].push(el.value);
+      });
+      Object.entries(checkboxGroups).forEach(([id, values]) => { out[id] = values; });
+      const radio = $('input[type="radio"][data-qid]:checked', $("#drawerBody"));
+      if (radio) out[radio.dataset.qid] = radio.value;
+      const btn = $("#savePromptBtn");
+      const status = $("#promptSaveStatus");
+      btn.disabled = true;
+      status.textContent = "Guardando…";
+      try {
+        const saved = await api("/api/ai/criteria", { method: "PUT", body: { answers: out } });
+        renderCriteriaForm(saved);
+        const statusEl = $("#promptSaveStatus");
+        if (statusEl) statusEl.textContent = "Cambios guardados";
+        toast("Criterios guardados. Los clientes actuales quedaron pendientes de reanalizar.");
+        await loadAiStatus();
+        await loadResults();
+      } catch (err) {
+        status.textContent = "";
+        toast(err.message || "No se pudieron guardar las respuestas.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1635,11 +1705,14 @@
     const qtyInput = $("#requestedCount");
     qtyInput.addEventListener("input", () => {
       qtyInput.dataset.touched = "1";
+      if (Number.isFinite(qtyInput.valueAsNumber) && qtyInput.valueAsNumber > state.maxRequestedCount) {
+        qtyInput.value = String(state.maxRequestedCount);
+      }
       scheduleEstimate();
     });
     qtyInput.addEventListener("change", () => {
-      let value = Number.isFinite(qtyInput.valueAsNumber) ? Math.trunc(qtyInput.valueAsNumber) : 30;
-      value = Math.max(1, Math.min(state.tierCap, value));
+      let value = Number.isFinite(qtyInput.valueAsNumber) ? Math.trunc(qtyInput.valueAsNumber) : state.maxRequestedCount;
+      value = Math.max(1, Math.min(state.maxRequestedCount, value));
       qtyInput.value = String(value);
       scheduleEstimate();
     });

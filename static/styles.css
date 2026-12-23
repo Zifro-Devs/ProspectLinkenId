@@ -161,20 +161,6 @@ a {
   color: var(--muted-2);
 }
 
-.req {
-  color: var(--danger);
-  font-weight: 700;
-  font-size: 15px;
-  line-height: 1;
-}
-
-.required-note {
-  margin-top: 16px;
-  font-size: 14px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-
 .row-2,
 .row-3 {
   display: grid;
@@ -1368,6 +1354,90 @@ input[type="number"] {
   align-items: center;
   gap: 16px;
   margin-top: 14px;
+}
+
+.criteria-intro {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin-bottom: 22px;
+}
+
+.criteria-question {
+  margin-bottom: 24px;
+}
+
+.criteria-question > label {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+
+.criteria-help {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-bottom: 8px;
+  line-height: 1.45;
+}
+
+.criteria-input {
+  width: 100%;
+  min-height: 88px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--surface);
+  resize: vertical;
+  outline: none;
+}
+
+.criteria-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(31, 90, 67, 0.12);
+}
+
+.criteria-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.criteria-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  line-height: 1.45;
+}
+
+.criteria-option input {
+  margin: 2px 0 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.criteria-radio strong {
+  display: block;
+  font-weight: 600;
+}
+
+.criteria-radio small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
 }
 
 /* ------------------------------------------------------------------- toast */

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=20261223-auth">
+  <link rel="stylesheet" href="/static/styles.css?v=20261223-nonew">
 </head>
 <body>
   <main class="page">
@@ -27,33 +27,23 @@
     <section class="search-panel" id="searchForm">
       <div class="filters-grid">
         <div class="field span-2">
-          <label>Cargo o profesión <span class="req" aria-hidden="true">*</span></label>
+          <label>Cargo o profesión</label>
           <div class="chip-field" data-field="title_keywords" data-max="10" data-placeholder="Ej.: Gerente, Contador, Dueño de empresa, Ingeniero de sistemas"></div>
         </div>
         <div class="field">
-          <label>Ciudad o región <span class="req" aria-hidden="true">*</span></label>
+          <label>Ciudad o región</label>
           <div class="chip-field" data-field="locality_keywords" data-max="10" data-placeholder="Ej.: Medellín, Bogotá, Cali"></div>
         </div>
         <div class="field">
-          <label>Nivel del cargo <span class="label-note">opcional</span></label>
+          <label>Nivel del cargo</label>
           <div class="multi" data-multiselect="seniority"></div>
         </div>
-        <div class="field">
-          <label>Sector de la empresa <span class="req" aria-hidden="true">*</span></label>
-          <div class="chip-field" data-field="employer_industries" data-max="20" data-placeholder="Ej.: Software, Salud, Construcción"></div>
-        </div>
-        <div class="field">
-          <label>Empresa donde trabaja <span class="req" aria-hidden="true">*</span></label>
-          <div class="chip-field" data-field="company_domains" data-max="1000" data-placeholder="Ej.: bancolombia.com, ecopetrol.com.co"></div>
-        </div>
       </div>
-
-      <p class="required-note"><span class="req" aria-hidden="true">*</span> Completa al menos uno de los campos marcados con asterisco para iniciar la búsqueda. Los demás son opcionales.</p>
 
       <div class="search-actions">
         <div class="qty-line">
           <label for="requestedCount">¿Cuántos clientes quieres encontrar?</label>
-          <input id="requestedCount" type="number" min="1" max="10000" value="30" inputmode="numeric">
+          <input id="requestedCount" type="number" min="1" max="25" value="25" inputmode="numeric">
         </div>
         <button type="button" id="searchBtn" class="btn primary" disabled>Buscar clientes</button>
       </div>
@@ -64,6 +54,16 @@
       <details class="more-filters" id="moreFilters">
         <summary>Más opciones de búsqueda <span class="more-count" id="advancedCount"></span></summary>
         <div class="advanced-inner">
+          <div class="row-2">
+            <div class="field">
+              <label>Sector de la empresa</label>
+              <div class="chip-field" data-field="employer_industries" data-max="20" data-placeholder="Ej.: Software, Salud, Construcción"></div>
+            </div>
+            <div class="field">
+              <label>Empresa donde trabaja</label>
+              <div class="chip-field" data-field="company_domains" data-max="1000" data-placeholder="Ej.: bancolombia.com, ecopetrol.com.co"></div>
+            </div>
+          </div>
           <div class="row-2">
             <div class="field">
               <label>Palabras que debe tener su cargo o descripción</label>
@@ -280,6 +280,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/static/app.js?v=20261223-auth" defer></script>
+  <script src="/static/app.js?v=20261223-nonew" defer></script>
 </body>
 </html>

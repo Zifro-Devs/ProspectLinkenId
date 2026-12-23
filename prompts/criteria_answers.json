@@ -1,0 +1,14 @@
+{
+  "priority": "Que tenga buen cargo, buen nivel económico y una empresa estable.",
+  "best_roles": "Dueños, fundadores, socios, gerentes, directores, vicepresidentes y altos cargos.",
+  "preferred_companies": "Empresas grandes o consolidadas, de sectores que pagan bien como tecnología, finanzas, salud privada, industria y servicios profesionales.",
+  "negative_signals": "Cargos junior o sin capacidad de pago, empresas muy pequeñas o informales, inestabilidad laboral o perfiles con poca información.",
+  "important_factors": [
+    "role",
+    "company",
+    "stability",
+    "activity"
+  ],
+  "strictness": "equilibrado",
+  "extra_instructions": ""
+}

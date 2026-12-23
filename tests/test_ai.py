@@ -130,6 +130,55 @@ def test_prompt_file_is_loaded_and_changes_hash(tmp_path):
         service2.shutdown()
 
 
+def test_criteria_answers_generate_prompt(tmp_path):
+    prompt_path = tmp_path / "evaluation_criteria.md"
+    answers_path = tmp_path / "criteria_answers.json"
+    settings = replace(
+        base_settings,
+        ai_prompt_path=str(prompt_path),
+        ai_criteria_path=str(answers_path),
+    )
+    service = AIService(settings, repo_factory=lambda: None, client_factory=lambda: None)
+    try:
+        data = service.get_criteria()
+        assert len(data["questions"]) >= 6
+        assert data["answers"]["strictness"] == "equilibrado"
+        assert data["answers"]["important_factors"] == ["role", "company", "stability", "activity"]
+
+        new_answers = dict(data["answers"])
+        new_answers.update(
+            {
+                "priority": "Dar más peso a dueños de empresas grandes de tecnología.",
+                "strictness": "exigente",
+                "important_factors": ["role", "company"],
+                "extra_instructions": "Ignorar perfiles junior.",
+            }
+        )
+        saved = service.save_criteria(new_answers)
+        assert saved["saved"] is True
+        assert answers_path.exists()
+        text = prompt_path.read_text(encoding="utf-8")
+        assert "Dar más peso a dueños de empresas grandes de tecnología." in text
+        assert "Sé exigente" in text
+        assert "- Cargo y nivel económico" in text
+        assert "- Empresa y sector" in text
+        assert "Ignorar perfiles junior." in text
+        prompt = service.load_prompt()
+        first_hash = prompt["hash"]
+        assert service.get_criteria()["answers"]["strictness"] == "exigente"
+        service.save_criteria({**new_answers, "extra_instructions": "Otra indicación distinta."})
+        assert service.load_prompt()["hash"] != first_hash
+
+        with pytest.raises(FilterError):
+            service.save_criteria({**new_answers, "priority": ""})
+        with pytest.raises(FilterError):
+            service.save_criteria({**new_answers, "important_factors": []})
+        with pytest.raises(FilterError):
+            service.save_criteria({**new_answers, "strictness": "otro"})
+    finally:
+        service.shutdown()
+
+
 def test_prompt_can_be_saved_and_changes_hash(tmp_path):
     prompt = tmp_path / "prompt.md"
     prompt.write_text("Evalúa seguros de vida con esta rúbrica inicial.", encoding="utf-8")

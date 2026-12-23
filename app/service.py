@@ -128,6 +128,10 @@ class SearchService:
 
         errors.extend(semantic_filter_errors(filters, require_who=False))
         errors.extend(people_mode_errors(filters))
+        if req.requested_count > self.settings.max_requested_count:
+            errors.append(
+                f"Puedes buscar como máximo {self.settings.max_requested_count} clientes por búsqueda."
+            )
         if req.requested_count > self.settings.profile_tier_cap:
             errors.append(
                 f"El tier 'profile' admite como máximo {self.settings.profile_tier_cap} perfiles por ejecución."
@@ -210,6 +214,10 @@ class SearchService:
 
         mode = self._resolve_mode(req.execution_mode)
         errors = semantic_filter_errors(req.filters, require_who=True)
+        if req.requested_count > self.settings.max_requested_count:
+            errors.append(
+                f"Puedes buscar como máximo {self.settings.max_requested_count} clientes por búsqueda."
+            )
         if req.requested_count > self.settings.profile_tier_cap:
             errors.append(
                 f"El tier 'profile' admite como máximo {self.settings.profile_tier_cap} perfiles por ejecución."
@@ -683,6 +691,7 @@ class SearchService:
                 "profile_tier_cap": self.settings.profile_tier_cap,
                 "default_execution_mode": self.settings.default_execution_mode,
                 "default_requested_count": self.settings.default_requested_count,
+                "max_requested_count": self.settings.max_requested_count,
                 "max_exclude_person_ids": self.settings.max_exclude_person_ids,
             },
         }

@@ -116,6 +116,63 @@ def ai_client():
         conn.execute("truncate table profiles, search_datasets, searches cascade")
 
 
+def test_criteria_endpoints_return_questions_and_save_answers(tmp_path):
+    prompt_file = tmp_path / "evaluation_criteria.md"
+    answers_file = tmp_path / "criteria_answers.json"
+    settings = replace(
+        base_settings,
+        apify_token="apify-test",
+        openrouter_api_key="or-test",
+        app_password="",
+        auth_secret="",
+        ai_prompt_path=str(prompt_file),
+        ai_criteria_path=str(answers_file),
+    )
+    app = create_app(settings, openrouter_factory=FakeOpenRouter)
+    with TestClient(app) as client:
+        res = client.get("/api/ai/criteria")
+        assert res.status_code == 200
+        data = res.json()
+        assert len(data["questions"]) >= 6
+        assert data["questions"][0]["type"] == "textarea"
+        assert any(q["type"] == "checkboxes" for q in data["questions"])
+        assert any(q["type"] == "radio" for q in data["questions"])
+        assert data["answers"]["priority"]
+
+        new_answers = dict(data["answers"])
+        new_answers.update(
+            {
+                "priority": "Dar más valor a gerentes de empresas grandes.",
+                "important_factors": ["company"],
+                "strictness": "amplio",
+                "extra_instructions": "Preferir sector tecnología.",
+            }
+        )
+        saved = client.put("/api/ai/criteria", json={"answers": new_answers})
+        assert saved.status_code == 200
+        assert saved.json()["saved"] is True
+        assert answers_file.exists()
+        generated = prompt_file.read_text(encoding="utf-8")
+        assert "Dar más valor a gerentes de empresas grandes." in generated
+        assert "Sé más flexible" in generated
+        assert "- Empresa y sector" in generated
+        assert "Preferir sector tecnología." in generated
+
+        reopened = client.get("/api/ai/criteria")
+        assert reopened.status_code == 200
+        reopened_data = reopened.json()
+        assert reopened_data["answers"]["priority"] == "Dar más valor a gerentes de empresas grandes."
+        assert reopened_data["answers"]["important_factors"] == ["company"]
+        assert reopened_data["answers"]["strictness"] == "amplio"
+        assert reopened_data["answers"]["extra_instructions"] == "Preferir sector tecnología."
+        assert reopened_data["updated_at"]
+
+        invalid = client.put("/api/ai/criteria", json={"answers": {**new_answers, "priority": ""}})
+        assert invalid.status_code == 422
+        invalid_factors = client.put("/api/ai/criteria", json={"answers": {**new_answers, "important_factors": []}})
+        assert invalid_factors.status_code == 422
+
+
 def test_prompt_endpoints_read_and_update_file(tmp_path):
     prompt_file = tmp_path / "prompt.md"
     prompt_file.write_text("Prompt inicial con instrucciones suficientes para evaluar perfiles.", encoding="utf-8")

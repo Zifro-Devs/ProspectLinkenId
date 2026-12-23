@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import BASE_DIR, Settings
+from .criteria import DEFAULT_ANSWERS, QUESTIONS, build_criteria_markdown, normalize_answers
 from .errors import ConfigError, FilterError, ProviderError
 from .openrouter_client import OpenRouterClient
 from .repository import Repository
@@ -408,6 +409,57 @@ class AIService:
     def _internal_prompt_path(self) -> Path:
         # Vive junto al código (no en el volumen editable) para que se actualice con la imagen.
         return BASE_DIR / "app" / "internal_prompt.md"
+
+    def _criteria_answers_path(self) -> Path:
+        path = Path(self.settings.ai_criteria_path)
+        return path if path.is_absolute() else BASE_DIR / path
+
+    @staticmethod
+    def _write_text_atomic(path: Path, text: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)
+
+    def get_criteria(self) -> dict[str, Any]:
+        answers_path = self._criteria_answers_path()
+        answers = dict(DEFAULT_ANSWERS)
+        updated_at: str | None = None
+        if answers_path.exists():
+            try:
+                raw = json.loads(answers_path.read_text(encoding="utf-8"))
+                answers = normalize_answers(raw)
+                updated_at = datetime.fromtimestamp(answers_path.stat().st_mtime, tz=timezone.utc).isoformat()
+            except Exception:  # noqa: BLE001
+                answers = dict(DEFAULT_ANSWERS)
+        return {
+            "questions": QUESTIONS,
+            "answers": answers,
+            "updated_at": updated_at,
+        }
+
+    def save_criteria(self, raw_answers: dict[str, Any]) -> dict[str, Any]:
+        answers = normalize_answers(raw_answers)
+        answers_path = self._criteria_answers_path()
+        prompt_path = self._prompt_path()
+        try:
+            self._write_text_atomic(
+                answers_path,
+                json.dumps(answers, ensure_ascii=False, indent=2) + "\n",
+            )
+            self._write_text_atomic(prompt_path, build_criteria_markdown(answers))
+        except OSError as exc:
+            raise ConfigError(f"No se pudieron guardar los criterios: {exc}") from exc
+        saved = self.get_criteria()
+        try:
+            prompt = self.load_prompt()
+            saved["hash"] = prompt["hash"]
+            saved["updated_at"] = prompt["updated_at"]
+        except ConfigError:
+            pass
+        saved["saved"] = True
+        logger.info("ai.criteria_saved answers_path=%s prompt_path=%s", answers_path.name, prompt_path.name)
+        return saved
 
     def load_prompt(self) -> dict[str, Any]:
         path = self._prompt_path()

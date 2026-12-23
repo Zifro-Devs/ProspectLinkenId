@@ -360,7 +360,7 @@ def people_mode_errors(f: Filters) -> list[str]:
     )
     if who_filters:
         return []
-    return ["Escribe un cargo, ciudad, empresa o sector para buscar."]
+    return ["Escribe un cargo o una ciudad para buscar."]
 
 
 def build_actor_input(filters: Filters, requested_count: int) -> dict[str, Any]:

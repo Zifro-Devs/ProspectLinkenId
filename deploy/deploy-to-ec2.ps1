@@ -91,7 +91,8 @@ try {
     $AiMaxChars = Get-EnvValue $LocalEnv "AI_MAX_PROFILE_CHARS" "12000"
     $AiReasoning = Get-EnvValue $LocalEnv "AI_REASONING_ENABLED" "false"
     $ApifyPrice = Get-EnvValue $LocalEnv "APIFY_PROFILE_PRICE_PER_1000" "6.0"
-    $DefaultCount = Get-EnvValue $LocalEnv "DEFAULT_REQUESTED_COUNT" "30"
+    $DefaultCount = Get-EnvValue $LocalEnv "DEFAULT_REQUESTED_COUNT" "25"
+    $MaxRequested = Get-EnvValue $LocalEnv "MAX_REQUESTED_COUNT" "25"
     $LogLevel = Get-EnvValue $LocalEnv "LOG_LEVEL" "INFO"
 
     $AppUsername = Get-EnvValue $LocalEnv "APP_USERNAME" "admin"
@@ -131,6 +132,7 @@ try {
         "APIFY_API_TOKEN=$ApifyToken",
         "APIFY_PROFILE_PRICE_PER_1000=$ApifyPrice",
         "DEFAULT_REQUESTED_COUNT=$DefaultCount",
+        "MAX_REQUESTED_COUNT=$MaxRequested",
         "OPENROUTER_API_KEY=$OpenRouterKey",
         "OPENROUTER_MODEL=$OpenRouterModel",
         "AI_PROMPT_PATH=prompts/evaluation_criteria.md",

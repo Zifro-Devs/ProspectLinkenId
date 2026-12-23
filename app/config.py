@@ -47,6 +47,7 @@ class Settings:
     profile_price_per_1000_usd: float
     default_execution_mode: str
     default_requested_count: int
+    max_requested_count: int
     run_timeout_seconds: int
     poll_interval_seconds: float
     cost_settle_attempts: int
@@ -55,6 +56,7 @@ class Settings:
     openrouter_model: str
     openrouter_base_url: str
     ai_prompt_path: str
+    ai_criteria_path: str
     ai_batch_size: int
     ai_max_profiles_per_run: int
     ai_max_output_tokens: int
@@ -111,7 +113,8 @@ def load_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL", "").strip(),
         profile_price_per_1000_usd=_env_float("APIFY_PROFILE_PRICE_PER_1000", 6.0),
         default_execution_mode=mode,
-        default_requested_count=_env_int("DEFAULT_REQUESTED_COUNT", 30),
+        default_requested_count=_env_int("DEFAULT_REQUESTED_COUNT", 25),
+        max_requested_count=max(1, _env_int("MAX_REQUESTED_COUNT", 25)),
         run_timeout_seconds=_env_int("APIFY_RUN_TIMEOUT_SECONDS", 900),
         poll_interval_seconds=_env_float("APIFY_POLL_INTERVAL_SECONDS", 3.0),
         cost_settle_attempts=_env_int("APIFY_COST_SETTLE_ATTEMPTS", 8),
@@ -120,6 +123,7 @@ def load_settings() -> Settings:
         openrouter_model=os.getenv("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash").strip(),
         openrouter_base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").strip().rstrip("/"),
         ai_prompt_path=os.getenv("AI_PROMPT_PATH", "prompts/evaluation_criteria.md").strip(),
+        ai_criteria_path=os.getenv("AI_CRITERIA_PATH", "prompts/criteria_answers.json").strip(),
         ai_batch_size=max(1, _env_int("AI_BATCH_SIZE", 5)),
         ai_max_profiles_per_run=max(1, _env_int("AI_MAX_PROFILES_PER_RUN", 100)),
         ai_max_output_tokens=max(800, _env_int("AI_MAX_OUTPUT_TOKENS", 6000)),

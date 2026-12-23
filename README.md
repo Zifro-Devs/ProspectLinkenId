@@ -51,7 +51,7 @@ Pruebas:
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Las pruebas de repositorio/API usan `TEST_DATABASE_URL` (base `prospecta_test`) y se omiten si no hay PostgreSQL disponible. Suite actual: 75 pruebas.
+Las pruebas de repositorio/API usan `TEST_DATABASE_URL` (base `prospecta_test`) y se omiten si no hay PostgreSQL disponible. Suite actual: 77 pruebas.
 
 ### Login de acceso
 
@@ -198,7 +198,7 @@ La pestaña **Análisis IA** evalúa cada perfil guardado y devuelve un entero *
 
 ### Prompt externo editable
 
-- **Criterios externos editables:** archivo `prompts/evaluation_criteria.md` (configurable con `AI_PROMPT_PATH`), escrito en lenguaje sencillo de negocio y editable desde la app con el botón **Editar criterios de IA**.
+- **Criterios externos editables (cuestionario):** la app muestra el botón **Editar criterios de IA** con preguntas sencillas (qué valorar más, mejores cargos, empresas preferidas, qué resta probabilidad, factores prioritarios, nivel de exigencia y notas extra). Las respuestas se guardan en `prompts/criteria_answers.json` (`AI_CRITERIA_PATH`) y la app genera automáticamente `prompts/evaluation_criteria.md` (`AI_PROMPT_PATH`) en lenguaje natural; el usuario no escribe prompts ni ve JSON.
 - **Prompt interno técnico:** archivo `app/internal_prompt.md` con el formato JSON, validaciones y reglas de salida; no se muestra ni se edita desde la app y se combina automáticamente con los criterios externos.
 - Se relee en cada análisis: puedes editar rol, rúbrica, pesos, calibración o formato sin tocar código. El prompt actual evalúa capacidad económica (cargo, seniority, tamaño/industria de empresa, ingresos inferidos), estabilidad, etapa profesional, señales de apertura y riesgos, sin inferir datos sensibles.
 - Se guarda el hash SHA-256 del prompt en cada análisis. Si cambias el prompt, los perfiles con el hash anterior quedan **pendientes** y se reanalizan al pulsar el botón (se indica “por cambio de prompt”).
@@ -257,7 +257,9 @@ El backend valida `person_id`, probabilidad 0–100, impactos (`positive`/`neutr
 | POST | `/api/history/sync-costs` | Relee el costo real de Apify de ejecuciones anteriores. |
 | GET | `/api/stats` | Totales para la interfaz. |
 | GET | `/api/ai/status` | Modelo, prompt, pendientes, estimado y costo IA acumulado. |
-| GET | `/api/ai/prompt` | Devuelve el contenido actual del prompt de IA. |
+| GET | `/api/ai/criteria` | Devuelve las preguntas del cuestionario y las respuestas actuales. |
+| PUT | `/api/ai/criteria` | Guarda las respuestas y regenera el prompt de evaluación. |
+| GET | `/api/ai/prompt` | Devuelve el contenido actual del prompt de IA (uso interno/compatibilidad). |
 | PUT | `/api/ai/prompt` | Guarda cambios del prompt (cambia el hash y deja pendientes los perfiles anteriores). |
 | POST | `/api/ai/analyze` | Inicia análisis de pendientes o de `profile_ids` concretos (`force`, `limit`). |
 | GET | `/api/ai/jobs/{id}` | Progreso y costo del job de IA. |

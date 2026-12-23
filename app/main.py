@@ -86,6 +86,10 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=500)
 
 
+class CriteriaUpdateRequest(BaseModel):
+    answers: dict[str, Any]
+
+
 def _valid_uuid(value: str) -> bool:
     try:
         uuid.UUID(str(value))
@@ -454,6 +458,16 @@ def create_app(
     def api_ai_status(request: Request) -> dict[str, Any]:
         ai: AIService = request.app.state.ai_service
         return ai.get_status()
+
+    @app.get("/api/ai/criteria")
+    def api_ai_get_criteria(request: Request) -> dict[str, Any]:
+        ai: AIService = request.app.state.ai_service
+        return ai.get_criteria()
+
+    @app.put("/api/ai/criteria")
+    def api_ai_save_criteria(payload: CriteriaUpdateRequest, request: Request) -> dict[str, Any]:
+        ai: AIService = request.app.state.ai_service
+        return ai.save_criteria(payload.answers)
 
     @app.get("/api/ai/prompt")
     def api_ai_get_prompt(request: Request) -> dict[str, Any]:

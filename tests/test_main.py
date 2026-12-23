@@ -15,6 +15,7 @@ TEST_SETTINGS = replace(
     app_password="",
     auth_secret="",
     database_url="postgresql://prospecta:test@127.0.0.1:5432/prospecta_test",
+    max_requested_count=10000,
     profile_price_per_1000_usd=6.0,
 )
 

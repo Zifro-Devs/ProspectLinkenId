@@ -16,6 +16,7 @@ TEST_SETTINGS = replace(
     app_password="",
     auth_secret="",
     database_url="postgresql://prospecta:test@127.0.0.1:5432/prospecta_test",
+    max_requested_count=10000,
     profile_price_per_1000_usd=6.0,
     default_execution_mode="run",
     run_timeout_seconds=30,
@@ -195,6 +196,36 @@ def test_estimate_reports_cost_exclusions_and_instant_cap():
             EstimateRequest(filters=Filters(title_keywords=["CEO"]), requested_count=25, execution_mode="instant")
         )
         assert est_instant_ok["errors"] == []
+    finally:
+        service.shutdown()
+
+
+def test_requested_count_is_capped_by_settings():
+    repo = FakeRepo()
+    service = SearchService(
+        replace(TEST_SETTINGS, max_requested_count=25),
+        repo_factory=lambda: repo,
+        apify_factory=lambda: FakeApify(),
+        max_workers=1,
+    )
+    try:
+        est = service.estimate(
+            EstimateRequest(filters=Filters(title_keywords=["CEO"]), requested_count=30, execution_mode="run")
+        )
+        assert any("máximo 25" in e for e in est["errors"])
+        est_ok = service.estimate(
+            EstimateRequest(filters=Filters(title_keywords=["CEO"]), requested_count=25, execution_mode="run")
+        )
+        assert est_ok["errors"] == []
+        req = SearchRequest(
+            filters=Filters(title_keywords=["CEO"]),
+            requested_count=30,
+            execution_mode="run",
+            confirm_estimate=True,
+        )
+        with pytest.raises(FilterError) as exc:
+            service.create_search(req)
+        assert "máximo 25" in str(exc.value)
     finally:
         service.shutdown()
 
