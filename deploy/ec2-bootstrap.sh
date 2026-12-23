@@ -6,9 +6,9 @@ if ! command -v docker >/dev/null 2>&1; then
   echo "Instalando Docker..."
   if command -v apt-get >/dev/null 2>&1; then
     sudo apt-get update -y
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl python3
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl python3 git
   elif command -v dnf >/dev/null 2>&1; then
-    sudo dnf install -y ca-certificates curl python3
+    sudo dnf install -y ca-certificates curl python3 git
   fi
   curl -fsSL https://get.docker.com | sudo sh
 fi

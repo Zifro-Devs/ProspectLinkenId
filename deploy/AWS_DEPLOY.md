@@ -84,6 +84,61 @@ Parámetros adicionales:
 - `-RemoteDir "/opt/prospecta"` para otra ruta.
 - `-User ubuntu` (en Amazon Linux suele ser `ec2-user`).
 
+## 2.1. Despliegue usando GitHub
+
+Si tu proyecto ya está en un repositorio de GitHub (público o privado), puedes clonarlo directamente en la EC2 en lugar de subirlo con `scp`.
+
+**En tu PC (una sola vez):** sube el proyecto asegurándote de que `.env` y `.env.docker` NO se suban (ya están en `.gitignore`):
+
+```powershell
+cd "C:\Users\estra\Desktop\Proyectos Desarrollo\ScrapperLinkenid"
+git init
+git add .
+git commit -m "Proyecto listo para desplegar"
+git branch -M main
+git remote add origin https://github.com/TU_USUARIO/TU_REPO.git
+git push -u origin main
+```
+
+**En la EC2:**
+
+```bash
+# Entrar a la instancia
+ssh -i tu-llave.pem ubuntu@IP_DE_LA_EC2
+
+# Clonar el proyecto
+sudo mkdir -p /opt/prospecta
+sudo chown -R ubuntu:ubuntu /opt/prospecta
+git clone https://github.com/TU_USUARIO/TU_REPO.git /opt/prospecta
+cd /opt/prospecta
+
+# Instalar Docker + Compose (y git si faltaba)
+sudo bash deploy/ec2-bootstrap.sh
+
+# Crear configuración con secretos (NO está en GitHub)
+cp .env.docker.example .env.docker
+nano .env.docker
+# Define POSTGRES_PASSWORD, APP_PASSWORD, AUTH_SECRET (o deja vacíos los dos últimos para que se generen),
+# APIFY_API_TOKEN y OPENROUTER_API_KEY.
+chmod 600 .env.docker
+
+# Arrancar todo (crea BD, esquema y contenedores)
+sudo bash deploy/up.sh
+```
+
+Si el repositorio es privado, en la EC2 configura una deploy key SSH de GitHub o usa un token en la URL del clone. También puedes pasar tu `.env.docker` desde tu PC por `scp` en lugar de editarlo con `nano`.
+
+**Para actualizar más adelante:**
+
+```bash
+ssh -i tu-llave.pem ubuntu@IP_DE_LA_EC2
+cd /opt/prospecta
+git pull
+sudo bash deploy/up.sh
+```
+
+Los volúmenes (`prospecta_pgdata`, `prospecta_prompts`, `prospecta_logs`) y `.env.docker` se conservan entre actualizaciones.
+
 ## 3. Despliegue manual en la EC2 (alternativa)
 
 ```bash
