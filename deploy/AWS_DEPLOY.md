@@ -107,7 +107,7 @@ chmod 600 .env.docker
 sudo bash deploy/up.sh
 ```
 
-Si no creas `.env.docker` manualmente, `deploy/up.sh` lo crea desde `.env.docker.example` y genera automáticamente una contraseña para la base de datos; luego edita el archivo para poner `APIFY_API_TOKEN` y `OPENROUTER_API_KEY` y vuelve a ejecutar `sudo bash deploy/up.sh`.
+Si no creas `.env.docker` manualmente, ejecuta `sudo bash deploy/up.sh`: lo crea desde `.env.docker.example`, genera la contraseña de PostgreSQL, el secreto de sesión y la contraseña de login (la muestra en pantalla), y arranca todo. Después edita `.env.docker` para poner `APIFY_API_TOKEN` y `OPENROUTER_API_KEY` y vuelve a ejecutar `sudo bash deploy/up.sh`.
 
 ## 4. Verificar
 

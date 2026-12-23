@@ -87,6 +87,10 @@
     if (ct.includes("json")) {
       try { data = await res.json(); } catch (err) { data = null; }
     }
+    if (res.status === 401) {
+      window.location.href = "/login";
+      throw new Error("Sesión expirada. Inicia sesión nuevamente.");
+    }
     if (!res.ok) {
       let msg = `Error ${res.status}`;
       if (data && data.detail) {
@@ -1654,6 +1658,13 @@
     $("#pendingAiBtn").addEventListener("click", startPendingAnalysis);
     $("#clearResultsBtn").addEventListener("click", clearVisibleResults);
     $("#promptBtn").addEventListener("click", openPromptEditor);
+    const logoutBtn = $("#logoutBtn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async () => {
+        try { await api("/api/auth/logout", { method: "POST" }); } catch (err) {}
+        window.location.href = "/login";
+      });
+    }
     $("#drawerClose").addEventListener("click", closeDrawer);
     $("#drawerBackdrop").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (e) => {

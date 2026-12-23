@@ -97,6 +97,8 @@ def ai_client():
     settings = replace(
         base_settings,
         apify_token="apify-test",
+        app_password="",
+        auth_secret="",
         database_url=TEST_DSN,
         openrouter_api_key="or-test",
         openrouter_model="deepseek/deepseek-v4.1-flash",
@@ -121,6 +123,8 @@ def test_prompt_endpoints_read_and_update_file(tmp_path):
         base_settings,
         apify_token="apify-test",
         openrouter_api_key="or-test",
+        app_password="",
+        auth_secret="",
         ai_prompt_path=str(prompt_file),
     )
     app = create_app(settings, openrouter_factory=FakeOpenRouter)

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=20261222-required">
+  <link rel="stylesheet" href="/static/styles.css?v=20261223-auth">
 </head>
 <body>
   <main class="page">
@@ -18,7 +18,10 @@
         <h1>Encuentra nuevos clientes</h1>
         <p>Elige cómo debe ser tu cliente ideal. Buscamos los perfiles y te mostramos primero a quienes tienen mayor probabilidad de comprar.</p>
       </div>
-      <button type="button" class="text-btn" id="promptBtn">Editar criterios de IA</button>
+      <div class="page-head-actions">
+        <button type="button" class="text-btn" id="promptBtn">Editar criterios de IA</button>
+        <button type="button" class="text-btn" id="logoutBtn">Salir</button>
+      </div>
     </div>
 
     <section class="search-panel" id="searchForm">
@@ -277,6 +280,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="/static/app.js?v=20261222-required" defer></script>
+  <script src="/static/app.js?v=20261223-auth" defer></script>
 </body>
 </html>

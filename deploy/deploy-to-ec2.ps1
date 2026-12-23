@@ -66,21 +66,20 @@ try {
         }
     }
 
-    # Reutilizar la contraseña de PostgreSQL si el servidor ya fue desplegado antes.
-    $ExistingPassword = ""
+    # Reutilizar secretos existentes del servidor si ya fue desplegado antes.
+    $RemoteEnv = @{}
     try {
-        $remoteEnv = & ssh @SshBase $SshTarget "sudo cat '$RemoteDir/.env.docker' 2>/dev/null || true"
-        foreach ($line in $remoteEnv) {
-            if ($line -match '^POSTGRES_PASSWORD=(.+)$') {
-                $candidate = $matches[1].Trim()
-                if ($candidate -and $candidate -ne "CAMBIAR_PASSWORD_SEGURA") {
-                    $ExistingPassword = $candidate
-                }
+        $remoteEnvLines = & ssh @SshBase $SshTarget "sudo cat '$RemoteDir/.env.docker' 2>/dev/null || true"
+        foreach ($line in $remoteEnvLines) {
+            if ($line -match '^([A-Za-z_][A-Za-z0-9_]*)=(.+)$') {
+                $RemoteEnv[$matches[1]] = $matches[2].Trim()
             }
         }
     } catch {
-        # Primer despliegue o servidor aún sin acceso: se generará una nueva.
+        # Primer despliegue o servidor aún sin acceso.
     }
+    $ExistingPassword = Get-EnvValue $RemoteEnv "POSTGRES_PASSWORD" ""
+    if ($ExistingPassword -eq "CAMBIAR_PASSWORD_SEGURA") { $ExistingPassword = "" }
     $DbPassword = if ($ExistingPassword) { $ExistingPassword } else { New-UrlSafeSecret 24 }
 
     $ApifyToken = Get-EnvValue $LocalEnv "APIFY_API_TOKEN" ""
@@ -95,6 +94,24 @@ try {
     $DefaultCount = Get-EnvValue $LocalEnv "DEFAULT_REQUESTED_COUNT" "30"
     $LogLevel = Get-EnvValue $LocalEnv "LOG_LEVEL" "INFO"
 
+    $AppUsername = Get-EnvValue $LocalEnv "APP_USERNAME" "admin"
+    $AppPassword = Get-EnvValue $LocalEnv "APP_PASSWORD" ""
+    if (-not $AppPassword -or $AppPassword -eq "CAMBIAR_PASSWORD_APP") {
+        $AppPassword = Get-EnvValue $RemoteEnv "APP_PASSWORD" ""
+    }
+    if (-not $AppPassword -or $AppPassword -eq "CAMBIAR_PASSWORD_APP") {
+        $AppPassword = New-UrlSafeSecret 10
+        Write-Host "Se generó una contraseña nueva para el login de la app: $AppPassword"
+    }
+    $AuthSecret = Get-EnvValue $LocalEnv "AUTH_SECRET" ""
+    if (-not $AuthSecret -or $AuthSecret -eq "CAMBIAR_SECRETO_AUTH") {
+        $AuthSecret = Get-EnvValue $RemoteEnv "AUTH_SECRET" ""
+    }
+    if (-not $AuthSecret -or $AuthSecret -eq "CAMBIAR_SECRETO_AUTH") {
+        $AuthSecret = New-UrlSafeSecret 32
+    }
+    $AuthHours = Get-EnvValue $LocalEnv "AUTH_SESSION_HOURS" "24"
+
     if (-not $ApifyToken) {
         Write-Warning "APIFY_API_TOKEN está vacío en tu .env local; las búsquedas no funcionarán en la EC2 hasta configurarlo."
     }
@@ -107,6 +124,10 @@ try {
         "POSTGRES_PASSWORD=$DbPassword",
         "POSTGRES_DB=prospecta",
         "APP_PORT=$AppPort",
+        "APP_USERNAME=$AppUsername",
+        "APP_PASSWORD=$AppPassword",
+        "AUTH_SECRET=$AuthSecret",
+        "AUTH_SESSION_HOURS=$AuthHours",
         "APIFY_API_TOKEN=$ApifyToken",
         "APIFY_PROFILE_PRICE_PER_1000=$ApifyPrice",
         "DEFAULT_REQUESTED_COUNT=$DefaultCount",
@@ -175,6 +196,7 @@ rm -f /tmp/prospecta.tar.gz /tmp/prospecta.env.docker /tmp/prospecta.remote.sh
     $Url = if ($AppPort -eq 80) { "http://$Ec2Host" } else { "http://${Ec2Host}:${AppPort}" }
     Write-Host ""
     Write-Host "Despliegue completado: $Url"
+    Write-Host "Login de la app -> usuario: $AppUsername | contraseña: (la de APP_PASSWORD en tu .env o la generada arriba)"
     Write-Host "Recuerda que el Security Group de la EC2 debe permitir el puerto $AppPort (y 22 para SSH)."
 } finally {
     if (Test-Path -LiteralPath $TmpDir) {

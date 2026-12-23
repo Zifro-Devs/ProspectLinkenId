@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import logging.handlers
 import math
+import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -11,12 +12,19 @@ from typing import Any, Callable
 
 from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .ai_service import AIService
 from .apify_client import ApifyClient
+from .auth import (
+    SESSION_COOKIE,
+    LoginRateLimiter,
+    check_credentials,
+    create_session_token,
+    verify_session_token,
+)
 from .config import BASE_DIR, Settings, settings as default_settings
 from .errors import AppError, FilterError, NotFoundError
 from .exporter import make_csv_bytes, make_xlsx_bytes
@@ -71,6 +79,11 @@ class ClearResultsRequest(BaseModel):
 
 class PromptUpdateRequest(BaseModel):
     content: str = Field(min_length=40, max_length=60000)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=500)
 
 
 def _valid_uuid(value: str) -> bool:
@@ -139,6 +152,25 @@ def create_app(
     app.state.service = service
     app.state.ai_service = ai_service
 
+    login_limiter = LoginRateLimiter()
+
+    @app.middleware("http")
+    async def auth_middleware(request: Request, call_next):
+        if not cfg.auth_enabled:
+            return await call_next(request)
+        path = request.url.path
+        if (
+            path in {"/healthz", "/login", "/api/auth/login", "/api/auth/logout", "/favicon.ico"}
+            or path.startswith("/static/")
+        ):
+            return await call_next(request)
+        token = request.cookies.get(SESSION_COOKIE)
+        if verify_session_token(token, cfg.app_username, cfg.app_password, cfg.auth_secret):
+            return await call_next(request)
+        if path.startswith("/api/"):
+            return JSONResponse(status_code=401, content={"detail": "No autorizado. Inicia sesión."})
+        return RedirectResponse(url="/login", status_code=303)
+
     @app.exception_handler(AppError)
     async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
@@ -183,6 +215,66 @@ def create_app(
             media_type="text/html",
             headers={"Cache-Control": "no-cache"},
         )
+
+    @app.get("/login", include_in_schema=False)
+    def login_page(request: Request) -> Response:
+        if cfg.auth_enabled and verify_session_token(
+            request.cookies.get(SESSION_COOKIE),
+            cfg.app_username,
+            cfg.app_password,
+            cfg.auth_secret,
+        ):
+            return RedirectResponse(url="/", status_code=303)
+        login_file = static_dir / "login.html"
+        if not login_file.exists():
+            return JSONResponse(status_code=500, content={"detail": "Falta static/login.html"})
+        return FileResponse(
+            login_file,
+            media_type="text/html",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.post("/api/auth/login")
+    def api_login(payload: LoginRequest, request: Request) -> JSONResponse:
+        if not cfg.auth_enabled:
+            return JSONResponse(status_code=503, content={"detail": "El login no está configurado."})
+        client_ip = request.client.host if request.client else "unknown"
+        if login_limiter.is_blocked(client_ip):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo."},
+            )
+        if not check_credentials(payload.username, payload.password, cfg.app_username, cfg.app_password):
+            login_limiter.record_failure(client_ip)
+            time.sleep(0.25)
+            logger.warning("auth.login_failed ip=%s", client_ip)
+            return JSONResponse(status_code=401, content={"detail": "Usuario o contraseña incorrectos."})
+        login_limiter.reset(client_ip)
+        token, max_age = create_session_token(
+            cfg.app_username,
+            cfg.app_password,
+            cfg.auth_secret,
+            cfg.auth_session_hours,
+        )
+        secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+        response = JSONResponse({"ok": True})
+        response.set_cookie(
+            SESSION_COOKIE,
+            token,
+            max_age=max_age,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+            path="/",
+        )
+        logger.info("auth.login_ok user=%s ip=%s", cfg.app_username, client_ip)
+        return response
+
+    @app.post("/api/auth/logout")
+    def api_logout() -> JSONResponse:
+        response = JSONResponse({"ok": True})
+        response.delete_cookie(SESSION_COOKIE, path="/", samesite="lax")
+        return response
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:

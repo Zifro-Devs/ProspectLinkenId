@@ -64,6 +64,10 @@ class Settings:
     openrouter_input_price_per_1m: float
     openrouter_output_price_per_1m: float
     ai_timeout_seconds: float
+    app_username: str
+    app_password: str
+    auth_secret: str
+    auth_session_hours: float
     instant_cap: int
     profile_tier_cap: int
     max_exclude_person_ids: int
@@ -82,6 +86,10 @@ class Settings:
     @property
     def openrouter_configured(self) -> bool:
         return bool(self.openrouter_api_key)
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.app_password)
 
     @property
     def actor_slug(self) -> str:
@@ -121,6 +129,10 @@ def load_settings() -> Settings:
         openrouter_input_price_per_1m=_env_float("OPENROUTER_INPUT_PRICE_PER_1M", 0.13),
         openrouter_output_price_per_1m=_env_float("OPENROUTER_OUTPUT_PRICE_PER_1M", 0.59),
         ai_timeout_seconds=_env_float("AI_TIMEOUT_SECONDS", 120.0),
+        app_username=os.getenv("APP_USERNAME", "admin").strip() or "admin",
+        app_password=os.getenv("APP_PASSWORD", "").strip(),
+        auth_secret=os.getenv("AUTH_SECRET", "").strip(),
+        auth_session_hours=_env_float("AUTH_SESSION_HOURS", 24.0),
         instant_cap=_env_int("INSTANT_API_MAX_RESULTS", 25),
         profile_tier_cap=_env_int("PROFILE_TIER_MAX_RESULTS", 10000),
         max_exclude_person_ids=_env_int("MAX_EXCLUDE_PERSON_IDS", 10000),

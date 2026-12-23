@@ -51,7 +51,13 @@ Pruebas:
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Las pruebas de repositorio/API usan `TEST_DATABASE_URL` (base `prospecta_test`) y se omiten si no hay PostgreSQL disponible. Suite actual: 70 pruebas.
+Las pruebas de repositorio/API usan `TEST_DATABASE_URL` (base `prospecta_test`) y se omiten si no hay PostgreSQL disponible. Suite actual: 75 pruebas.
+
+### Login de acceso
+
+La app pide usuario y contraseña antes de mostrar cualquier pantalla o API. La sesión se guarda en una cookie firmada con HMAC (`HttpOnly`, `SameSite=Lax`, 24 h por defecto); tras 5 intentos fallidos desde la misma IP se bloquea temporalmente el login. El endpoint `/healthz` y los archivos estáticos quedan públicos para el healthcheck y la pantalla de login; todo lo demás (incluido `/api/*`, exportaciones y criterios IA) requiere sesión. El botón **Salir** está arriba a la derecha.
+
+Para quitar el login más adelante: borra `app/auth.py`, las rutas `/login` y `/api/auth/*` y el middleware `auth_middleware` en `app/main.py`, `static/login.html`, el botón `#logoutBtn` en `static/index.html`/`static/app.js`, y las variables `APP_*`/`AUTH_*`.
 
 ## 3. Variables de entorno
 
@@ -63,6 +69,10 @@ Las pruebas de repositorio/API usan `TEST_DATABASE_URL` (base `prospecta_test`) 
 | `TEST_DATABASE_URL` | Base de datos para pruebas de integración (`prospecta_test`). |
 | `DEFAULT_EXECUTION_MODE` | `run` (ejecución estándar, recomendada) o `instant` (Instant API). |
 | `APIFY_RUN_TIMEOUT_SECONDS` | Tiempo máximo de espera de una ejecución estándar (por defecto `900`). |
+| `APP_USERNAME` | Usuario del login de la app (por defecto `admin`). |
+| `APP_PASSWORD` | Contraseña del login. Si está vacía, el login se desactiva (solo desarrollo local). En Docker es obligatoria. |
+| `AUTH_SECRET` | Clave aleatoria para firmar la cookie de sesión. |
+| `AUTH_SESSION_HOURS` | Duración de la sesión en horas (por defecto `24`). |
 | `OPENROUTER_API_KEY` | API key de OpenRouter para el análisis con IA. |
 | `OPENROUTER_MODEL` | Modelo de IA (por defecto `deepseek/deepseek-v4.1-flash`). |
 | `OPENROUTER_BASE_URL` | URL base de OpenRouter (`https://openrouter.ai/api/v1`). |

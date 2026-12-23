@@ -13,6 +13,8 @@ from app.service import SearchService
 TEST_SETTINGS = replace(
     base_settings,
     apify_token="apify-test",
+    app_password="",
+    auth_secret="",
     database_url="postgresql://prospecta:test@127.0.0.1:5432/prospecta_test",
     profile_price_per_1000_usd=6.0,
     default_execution_mode="run",
