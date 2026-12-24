@@ -1250,7 +1250,7 @@
     params.set("page", String(state.results.page));
     params.set("page_size", String(state.results.pageSize));
     if (body && !state.results.items.length) {
-      body.innerHTML = `<tr><td colspan="4" class="table-empty">Cargando…</td></tr>`;
+      body.innerHTML = `<tr><td colspan="5" class="table-empty">Cargando…</td></tr>`;
     }
     try {
       const data = await api(`/api/results?${params.toString()}`);
@@ -1268,6 +1268,37 @@
     } catch (err) {
       if (seq !== state.resultsSeq) return;
       if (body) body.innerHTML = `<tr><td colspan="4" class="table-empty">No se pudieron cargar los resultados.</td></tr>`;
+    }
+  }
+
+  function contactCheckIcon() {
+    return '<span class="contact-box" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.4l2.9 2.9 6.3-6.5"/></svg></span>';
+  }
+
+  async function toggleContacted(profileId, contacted, button, metaEl) {
+    if (button) button.disabled = true;
+    try {
+      const res = await api(`/api/profiles/${profileId}/contacted`, { method: "POST", body: { contacted } });
+      const active = Boolean(res.contacted_at);
+      const item = state.results.items.find((r) => r.id === profileId);
+      if (item) item.contacted_at = res.contacted_at;
+      if (button) {
+        button.classList.toggle("is-contacted", active);
+        button.setAttribute("aria-pressed", String(active));
+        button.title = active ? "Clic para desmarcar" : "Marcar como escrito";
+        button.disabled = false;
+      }
+      if (metaEl) metaEl.textContent = active ? `Marcado el ${fmtDateTime(res.contacted_at)}` : "Aún no le has escrito";
+      $$("[data-contact-toggle]").forEach((btn) => {
+        if (btn.dataset.contactToggle !== profileId) return;
+        btn.classList.toggle("is-contacted", active);
+        btn.setAttribute("aria-pressed", String(active));
+        btn.title = active ? "Clic para desmarcar" : "Marcar como escrito";
+      });
+      toast(active ? "Marcado como escrito." : "Marcado como no escrito.");
+    } catch (err) {
+      if (button) button.disabled = false;
+      toast("No se pudo actualizar el estado de contacto.", true);
     }
   }
 
@@ -1291,7 +1322,7 @@
           : state.results.noNew
             ? "No se encontraron clientes nuevos con estos filtros. Los clientes repetidos no se guardan ni se vuelven a analizar."
             : "Aquí verás los clientes que encuentres. Escribe un cargo o una ciudad arriba y pulsa Buscar clientes.";
-      body.innerHTML = `<tr><td colspan="4" class="table-empty">${message}</td></tr>`;
+      body.innerHTML = `<tr><td colspan="5" class="table-empty">${message}</td></tr>`;
       return;
     }
 
@@ -1302,11 +1333,12 @@
       const bandText = hasAi ? aiBandLabel(band) : "Pendiente de analizar";
       const reason = hasAi ? (row.reason || "") : "Todavía no hemos analizado este perfil.";
       const sub = [row.company_name, row.location].filter(Boolean).join(" · ");
-      return `<tr data-profile-id="${esc(row.id)}">
+      return `<tr data-profile-id="${esc(row.id)}" class="${row.contacted_at ? "is-contacted-row" : ""}">
         <td><div class="ai-profile"><strong title="${esc(row.full_name || "")}">${esc(row.full_name || "Sin nombre")}</strong>${sub ? `<span>${esc(sub)}</span>` : ""}</div></td>
         <td><div class="job-title-text">${esc(row.job_title || "—")}</div></td>
         <td class="num"><span class="ai-prob ${esc(band)}">${esc(probText)}</span><span class="ai-band">${esc(bandText)}</span></td>
         <td><div class="ai-reason cell-clamp ${hasAi ? "" : "is-empty"}" title="${esc(reason)}">${esc(reason)}</div></td>
+        <td><button type="button" class="contact-btn ${row.contacted_at ? "is-contacted" : ""}" data-contact-toggle="${esc(row.id)}" aria-pressed="${row.contacted_at ? "true" : "false"}" title="${row.contacted_at ? "Clic para desmarcar" : "Marcar como escrito"}">${contactCheckIcon()}<span>Ya le escribí</span></button></td>
       </tr>`;
     }).join("");
   }
@@ -1460,6 +1492,11 @@
     }
 
     const parts = [];
+    const contacted = Boolean(p.contacted_at);
+    parts.push(`<div class="drawer-contact">
+      <button type="button" class="contact-btn ${contacted ? "is-contacted" : ""}" id="drawerContactBtn" data-profile-id="${esc(p.id)}" aria-pressed="${contacted ? "true" : "false"}" title="${contacted ? "Clic para desmarcar" : "Marcar como escrito"}">${contactCheckIcon()}<span>Ya le escribí</span></button>
+      <span class="contact-meta" id="drawerContactMeta">${contacted ? `Marcado el ${fmtDateTime(p.contacted_at)}` : "Aún no le has escrito"}</span>
+    </div>`);
     parts.push(renderAiDrawerSection(p.ai_analysis));
 
     const clientSections = [];
@@ -1504,6 +1541,13 @@
     $("#drawerBody").innerHTML = parts.join("");
     const drawerAnalyzeBtn = $("#drawerAnalyzeBtn");
     if (drawerAnalyzeBtn && p.id) drawerAnalyzeBtn.addEventListener("click", () => startDrawerAnalysis(p.id));
+    const drawerContactBtn = $("#drawerContactBtn");
+    if (drawerContactBtn && p.id) {
+      drawerContactBtn.addEventListener("click", () => {
+        const next = drawerContactBtn.getAttribute("aria-pressed") !== "true";
+        toggleContacted(p.id, next, drawerContactBtn, $("#drawerContactMeta"));
+      });
+    }
   }
 
   function closeDrawer() {
@@ -1802,6 +1846,13 @@
       }
     });
     $("#resultsBody").addEventListener("click", (e) => {
+      const contactBtn = e.target.closest("[data-contact-toggle]");
+      if (contactBtn) {
+        e.stopPropagation();
+        const next = contactBtn.getAttribute("aria-pressed") !== "true";
+        toggleContacted(contactBtn.dataset.contactToggle, next, contactBtn, null);
+        return;
+      }
       if (e.target.closest("a")) return;
       const tr = e.target.closest("tr[data-profile-id]");
       if (tr) openDrawer(tr.dataset.profileId);

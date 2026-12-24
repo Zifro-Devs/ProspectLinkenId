@@ -210,6 +210,23 @@ def test_list_profiles_filters_sort_and_pagination(repo: Repository):
     assert total == 0
 
 
+def test_profile_contacted_state_persists(repo: Repository):
+    repo.insert_profiles([profile_row("p1", "Ana", search_id=None)])
+    rows, _ = repo.list_profiles()
+    profile_id = rows[0]["id"]
+    assert rows[0]["contacted_at"] is None
+
+    updated = repo.set_profile_contacted(profile_id, True)
+    assert updated["contacted_at"] is not None
+    assert repo.get_profile(profile_id)["contacted_at"] is not None
+    listed, _ = repo.list_results()
+    assert listed[0]["contacted_at"] == repo.get_profile(profile_id)["contacted_at"]
+
+    unset = repo.set_profile_contacted(profile_id, False)
+    assert unset["contacted_at"] is None
+    assert repo.get_profile(profile_id)["contacted_at"] is None
+
+
 def test_export_iterator_and_stats(repo: Repository):
     search = create_search(repo, status="completed", returned_count=3, delivered_count=3, cost_usd=0.018)
     repo.register_dataset(search["id"], "ds-1")

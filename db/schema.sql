@@ -53,9 +53,12 @@ create table if not exists public.profiles (
     source_updated_at timestamptz,
     raw jsonb not null default '{}'::jsonb,
     search_id uuid references public.searches (id) on delete set null,
+    contacted_at timestamptz,
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
 );
+
+alter table public.profiles add column if not exists contacted_at timestamptz;
 
 create index if not exists profiles_created_at_idx on public.profiles (created_at desc);
 create index if not exists profiles_job_title_idx on public.profiles (job_title);

@@ -14,7 +14,7 @@ from .errors import ProviderError
 PROFILE_SELECT_COLUMNS = (
     "id, person_id, profile_url, full_name, headline, about, job_title, company_name, company_domain, "
     "location, country_code, experience, education, skills, connections, source_updated_at, "
-    "search_id, created_at, updated_at"
+    "search_id, contacted_at, created_at, updated_at"
 )
 SORT_COLUMNS = {
     "created_at": "created_at",
@@ -400,6 +400,17 @@ class Repository:
         )
         return [_clean_row(row) or {} for row in rows], total
 
+    def set_profile_contacted(self, profile_id: str, contacted: bool) -> dict[str, Any] | None:
+        value = _now() if contacted else None
+        try:
+            row = self._fetchone(
+                "update profiles set contacted_at = %s, updated_at = now() where id = %s::uuid returning id, contacted_at",
+                (value, profile_id),
+            )
+        except ProviderError:
+            return None
+        return _clean_row(row)
+
     def get_profile(self, profile_id: str) -> dict[str, Any] | None:
         try:
             row = self._fetchone(
@@ -533,7 +544,7 @@ class Repository:
             f"""
             select p.id, p.person_id, p.profile_url, p.full_name, p.headline, p.about, p.job_title,
                    p.company_name, p.company_domain, p.location, p.country_code, p.experience,
-                   p.education, p.skills, p.connections, p.source_updated_at, p.created_at, p.updated_at,
+                   p.education, p.skills, p.connections, p.source_updated_at, p.contacted_at, p.created_at, p.updated_at,
                    a.status as ai_status, a.probability, a.band, a.profile_brief, a.reason,
                    a.factors, a.risk_flags, a.analyzed_at, a.model as ai_model, a.error as ai_error
             from profiles p

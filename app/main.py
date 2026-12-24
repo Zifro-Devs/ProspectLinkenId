@@ -90,6 +90,10 @@ class CriteriaUpdateRequest(BaseModel):
     answers: dict[str, Any]
 
 
+class ContactedRequest(BaseModel):
+    contacted: bool
+
+
 def _valid_uuid(value: str) -> bool:
     try:
         uuid.UUID(str(value))
@@ -467,6 +471,20 @@ def create_app(
                 return {"cleared": False}
             repo.hide_search(target)
             return {"cleared": True, "search_id": target}
+
+    @app.post("/api/profiles/{profile_id}/contacted")
+    def api_profile_contacted(profile_id: str, payload: ContactedRequest, request: Request) -> dict[str, Any]:
+        if not _valid_uuid(profile_id):
+            raise NotFoundError("Perfil no encontrado.")
+        with _repo_for_request(request) as repo:
+            row = repo.set_profile_contacted(profile_id, payload.contacted)
+        if not row:
+            raise NotFoundError("Perfil no encontrado.")
+        return {
+            "id": str(row["id"]),
+            "contacted": row.get("contacted_at") is not None,
+            "contacted_at": row.get("contacted_at"),
+        }
 
     # ---------------------------------------------------------------------- IA
     @app.get("/api/ai/status")

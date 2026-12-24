@@ -824,12 +824,13 @@ input[type="number"] {
 }
 
 .results-table {
-  min-width: 860px;
+  min-width: 880px;
 }
 
-.results-table th:nth-child(1) { width: 240px; }
-.results-table th:nth-child(2) { width: 190px; }
-.results-table th:nth-child(3) { width: 130px; }
+.results-table th:nth-child(1) { width: 210px; }
+.results-table th:nth-child(2) { width: 155px; }
+.results-table th:nth-child(3) { width: 105px; }
+.results-table th:nth-child(5) { width: 140px; }
 
 .data-table thead th {
   position: sticky;
@@ -889,13 +890,16 @@ input[type="number"] {
 }
 
 .ai-profile span {
-  display: block;
-  font-size: 13.5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 3px;
-  white-space: nowrap;
+  line-height: 1.35;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .ai-prob {
@@ -1320,6 +1324,104 @@ input[type="number"] {
   color: var(--danger);
   margin-top: 4px;
   line-height: 1.5;
+}
+
+.contact-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 3px 0;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.contact-btn:hover {
+  color: var(--ink);
+}
+
+.contact-box {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: transparent;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.contact-box svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.contact-box path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.contact-btn:hover .contact-box {
+  border-color: var(--accent);
+}
+
+.contact-btn.is-contacted {
+  color: var(--accent-strong);
+}
+
+.contact-btn.is-contacted .contact-box {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.contact-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.results-table tbody tr.is-contacted-row {
+  background: #f7faf8;
+}
+
+.results-table tbody tr.is-contacted-row:hover {
+  background: #f1f6f3;
+}
+
+.drawer-contact .contact-btn {
+  font-size: 14.5px;
+  padding: 4px 0;
+}
+
+.drawer-contact .contact-box {
+  width: 20px;
+  height: 20px;
+}
+
+.contact-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.drawer-contact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 /* ------------------------------------------------------------ prompt IA */
