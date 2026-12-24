@@ -1153,6 +1153,15 @@
     const summary = $("#resultsSummary");
     const ai = state.ai.status;
     const total = state.results.total;
+    if (state.results.q.trim()) {
+      if (summary) summary.textContent = `${fmtNum(total)} cliente${total === 1 ? "" : "s"} encontrado${total === 1 ? "" : "s"} en todos los clientes guardados`;
+      const pendingBtn = $("#pendingAiBtn");
+      if (pendingBtn) pendingBtn.hidden = true;
+      const clearBtn = $("#clearResultsBtn");
+      if (clearBtn) clearBtn.hidden = true;
+      updateSearchButton();
+      return;
+    }
     const counts = state.results.summary || { total, with_ai: 0, pending: total };
     if (summary) {
       let text = `${fmtNum(total)} cliente${total === 1 ? "" : "s"}`;
@@ -1180,12 +1189,13 @@
 
   function updateExportLinks() {
     const params = new URLSearchParams();
-    if (state.results.q.trim()) params.set("q", state.results.q.trim());
-    if (state.results.searchId) params.set("search_id", state.results.searchId);
+    const searchingByName = Boolean(state.results.q.trim());
+    if (searchingByName) params.set("q", state.results.q.trim());
+    if (!searchingByName && state.results.searchId) params.set("search_id", state.results.searchId);
     const suffix = params.toString() ? `&${params.toString()}` : "";
     const csv = $("#exportCsvBtn");
     const xlsx = $("#exportXlsxBtn");
-    const canExport = Boolean(state.results.searchId);
+    const canExport = Boolean(state.results.searchId || searchingByName);
     if (csv) {
       csv.hidden = !canExport;
       csv.setAttribute("href", `/api/export?format=csv${suffix}`);
@@ -1227,8 +1237,14 @@
     const body = $("#resultsBody");
     const seq = ++state.resultsSeq;
     const params = new URLSearchParams();
-    if (state.results.q.trim()) params.set("q", state.results.q.trim());
-    if (state.results.searchId) params.set("search_id", state.results.searchId);
+    const searchingByName = Boolean(state.results.q.trim());
+    if (searchingByName) {
+      params.set("q", state.results.q.trim());
+      params.set("all_saved", "true");
+      if (state.results.searchId) params.set("search_id", state.results.searchId);
+    } else if (state.results.searchId) {
+      params.set("search_id", state.results.searchId);
+    }
     params.set("sort", state.results.sort);
     params.set("order", state.results.sort === "name" ? "asc" : "desc");
     params.set("page", String(state.results.page));
@@ -1243,10 +1259,10 @@
       state.results.total = data.total || 0;
       state.results.page = data.page || 1;
       state.results.pages = data.pages || 1;
-      state.results.searchId = data.search_id || null;
+      if (data.search_id) state.results.searchId = data.search_id;
       state.results.summary = data.summary || null;
-      if (data.search_id) state.results.cleared = false;
-      if (data.search_id && data.total > 0) state.results.noNew = false;
+      if (data.search_id && !searchingByName) state.results.cleared = false;
+      if (data.search_id && data.total > 0 && !searchingByName) state.results.noNew = false;
       renderResults();
       updateResultsHeader();
     } catch (err) {

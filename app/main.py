@@ -399,6 +399,7 @@ def create_app(
         request: Request,
         q: str = "",
         search_id: str = "",
+        all_saved: bool = False,
         sort: str = "probability",
         order: str = "desc",
         page: int = Query(default=1, ge=1),
@@ -410,24 +411,37 @@ def create_app(
             scope = search_id or None
             if not scope:
                 latest = repo.get_latest_search()
-                if not latest or latest.get("hidden_at"):
-                    return {
-                        "items": [],
-                        "total": 0,
-                        "page": page,
-                        "page_size": page_size,
-                        "pages": 1,
-                        "search_id": None,
-                        "summary": {"total": 0, "with_ai": 0, "failed": 0, "pending": 0},
-                    }
-                scope = str(latest["id"])
-            rows, total = repo.list_results(q=q, search_id=scope, sort=sort, order=order, page=page, page_size=page_size)
+                if latest and not latest.get("hidden_at"):
+                    scope = str(latest["id"])
+            if not scope and not all_saved:
+                return {
+                    "items": [],
+                    "total": 0,
+                    "page": page,
+                    "page_size": page_size,
+                    "pages": 1,
+                    "search_id": None,
+                    "summary": {"total": 0, "with_ai": 0, "failed": 0, "pending": 0},
+                }
+            lookup_scope = None if all_saved else scope
+            rows, total = repo.list_results(
+                q=q,
+                search_id=lookup_scope,
+                sort=sort,
+                order=order,
+                page=page,
+                page_size=page_size,
+            )
             prompt_hash = None
             try:
                 prompt_hash = request.app.state.ai_service.load_prompt()["hash"]
             except Exception:  # noqa: BLE001
                 prompt_hash = None
-            summary = repo.get_results_ai_summary(scope, prompt_hash)
+            summary = (
+                repo.get_results_ai_summary(scope, prompt_hash)
+                if scope
+                else {"total": 0, "with_ai": 0, "failed": 0, "pending": 0}
+            )
         pages = max(1, math.ceil(total / page_size)) if total else 1
         return {
             "items": rows,
@@ -437,6 +451,7 @@ def create_app(
             "pages": pages,
             "search_id": scope,
             "summary": summary,
+            "all_saved": bool(all_saved),
         }
 
     @app.post("/api/results/clear")
